@@ -3,13 +3,15 @@
 Each step is built on its own branch and merged with a pull request.
 
 ## Setup
+
 - [x] Create repo, virtual environment, and install dependencies
 - [x] Add API keys to .env (ignored by git)
 - [x] Write INTENT.md and PLAN.md
 
 ## Build steps
-- [ ] 1. Syllabus: add a fictional course syllabus in markdown (feature/syllabus)
-- [ ] 2. Chunking: split the syllabus into chunks by section (feature/chunking)
+
+- [x] 1. Syllabus: add a fictional course syllabus in markdown (feature/syllabus)
+- [x] 2. Chunking: split the syllabus into chunks by section (feature/chunking)
 - [ ] 3. Embeddings: turn chunks into vectors with VoyageAI (feature/embeddings)
 - [ ] 4. Vector index: store vectors and search by cosine similarity (feature/vector-index)
 - [ ] 5. BM25 index: add keyword search over the same chunks (feature/bm25)
@@ -19,5 +21,6 @@ Each step is built on its own branch and merged with a pull request.
 - [ ] 9. Grounded answers: system prompt that answers only from the syllabus (feature/grounding)
 
 ## Later
+
 - [ ] README with setup steps and example questions
 - [ ] .env.example with placeholder keys
