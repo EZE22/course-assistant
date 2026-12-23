@@ -5,6 +5,9 @@ Each tool has two parts:
   2. A schema that tells Claude what the tool does and what input to send.
 """
 
+# Python's built-in date and time tools
+from datetime import datetime, timedelta
+
 # Type helper from the Anthropic SDK that describes a tool schema
 from anthropic.types import ToolParam
 
@@ -62,7 +65,61 @@ search_course_content_schema = ToolParam({
 })
 
 
+# Reminders are kept in memory only; they disappear when the program ends
+reminders = []
+
+# The time units Claude is allowed to use with add_duration_to_datetime
+ALLOWED_UNITS = ["minutes", "hours", "days", "weeks"]
+
+
+def get_current_datetime():
+    """Return the current local date and time as a string."""
+    # now() gets the current date and time; strftime formats it as text
+    return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def add_duration_to_datetime(datetime_str, duration, unit="days"):
+    """Add (or subtract, with a negative duration) time to a date.
+
+    datetime_str must look like 2027-02-23 or 2027-02-23 18:00.
+    """
+    # Reject units we don't support, with a clear error Claude can fix
+    if unit not in ALLOWED_UNITS:
+        raise ValueError(f"unit must be one of {ALLOWED_UNITS}")
+
+    # fromisoformat turns text like "2027-02-23" into a datetime object
+    start = datetime.fromisoformat(datetime_str)
+
+    # Build a time span; ** turns {"days": -2} into timedelta(days=-2)
+    span = timedelta(**{unit: duration})
+
+    # Add the span to the start date and format the result as text
+    return (start + span).strftime("%Y-%m-%d %H:%M")
+
+
+def set_reminder(content, timestamp):
+    """Save a reminder and return a confirmation message."""
+    # Check the timestamp is a real date; this raises an error if it is not
+    when = datetime.fromisoformat(timestamp)
+
+    # Store the reminder as a small dictionary
+    reminders.append({"content": content, "timestamp": when.strftime("%Y-%m-%d %H:%M")})
+
+    # Tell Claude what was saved so it can confirm to the user
+    return f"Reminder set: '{content}' at {when.strftime('%Y-%m-%d %H:%M')}"
+
+
 # Only run this test code when this file is run directly (python tools.py)
 if __name__ == "__main__":
+    # Current date and time on this machine
+    print(get_current_datetime())
+
+    # Two days before Quiz 1 (a negative duration subtracts)
+    print(add_duration_to_datetime("2027-02-23", -2, "days"))
+
+    # Save a reminder, then show the list
+    print(set_reminder("Study for Quiz 1", "2027-02-21 18:00"))
+    print(reminders)
+
     # Call the tool function directly, the same way our code will when Claude asks
-    print(search_course_content("When is Lab 3.2 due?"))
+    # print(search_course_content("When is Lab 3.2 due?"))
