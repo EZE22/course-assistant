@@ -14,6 +14,10 @@ def embed_chunks(chunks):
     result = client.embed(chunks, model="voyage-4", input_type="document")
     return result.embeddings
 
+def embed_query(query):
+    """Embed one search question and return its vector."""
+    result = client.embed([query], model="voyage-4", input_type="query")
+    return result.embeddings[0]
 
 if __name__ == "__main__":
     text = load_text("data/syllabus.md")
@@ -23,3 +27,5 @@ if __name__ == "__main__":
     print(f"Embeddings: {len(embeddings)}")
     print(f"Numbers per embedding: {len(embeddings[0])}")
     print(f"First 5 numbers: {embeddings[0][:5]}")
+    query_vector = embed_query("When is the first quiz?")
+    print(f"Query numbers: {len(query_vector)}")
