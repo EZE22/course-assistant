@@ -22,5 +22,5 @@ Each step is built on its own branch and merged with a pull request.
 
 ## Later
 
-- [ ] README with setup steps and example questions
-- [ ] .env.example with placeholder keys
+- [x] README with setup steps and example questions
+- [x] .env.example with placeholder keys
