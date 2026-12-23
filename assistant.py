@@ -1,6 +1,7 @@
-"""Ask Claude a course question and let it call the search tool once.
+"""Course assistant: Claude answers questions and sets reminders using tools.
 
-This is a single round trip. Step 8 turns it into a full tool loop.
+Claude can call several tools in a row. The loop keeps running tools and
+sending results back until Claude gives a final answer.
 """
 
 # The Anthropic client for calling Claude
@@ -9,13 +10,13 @@ from anthropic import Anthropic
 # Reads ANTHROPIC_API_KEY from the .env file
 from dotenv import load_dotenv
 
-# Our tool function and its schema from Block 1
-from tools import search_course_content, search_course_content_schema
+# All tool schemas, the name-to-function map, and the saved reminders list
+from tools import TOOLS, TOOL_FUNCTIONS, reminders
 
 # Load the keys from .env into the environment
 load_dotenv()
 
-# One client for all Claude calls; it finds ANTHROPIC_API_KEY automatically
+# One client for all Claude calls
 client = Anthropic()
 
 # The Claude model to use, kept in one place so it is easy to change
@@ -24,64 +25,94 @@ MODEL = "claude-sonnet-5-5"
 
 def text_from(response):
     """Join the text blocks in a Claude response into one string."""
-    # Content is a list of blocks; keep only the text ones (never assume content[0])
+    # Content is a list of blocks; keep only the text ones
     return "".join(block.text for block in response.content if block.type == "text")
 
 
-def ask(question):
-    """Send a question to Claude, run one search if it asks, and return the answer."""
+def run_tool(name, tool_input):
+    """Look up a tool by name and run it with Claude's input."""
+    # Guard against a tool name we don't have
+    if name not in TOOL_FUNCTIONS:
+        raise ValueError(f"Unknown tool: {name}")
+
+    # Find the function by name, then unpack the input dict into its arguments
+    return TOOL_FUNCTIONS[name](**tool_input)
+
+
+def run_tools(response):
+    """Run every tool Claude asked for and return a list of tool_result blocks."""
+    # One tool_result per tool_use block
+    results = []
+
+    # Claude can ask for more than one tool in a single reply
+    for block in response.content:
+        # Skip text blocks; we only care about tool requests
+        if block.type != "tool_use":
+            continue
+
+        # Show which tool Claude chose and with what input
+        print(f"  [tool] {block.name} {block.input}")
+
+        try:
+            # Run the tool and get its output
+            output = run_tool(block.name, block.input)
+
+            # Success: send the output back as a string, linked by id
+            results.append({
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": str(output),
+                "is_error": False,
+            })
+        except Exception as error:
+            # Failure: send the error message back so Claude can try again
+            results.append({
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": f"Error: {error}",
+                "is_error": True,
+            })
+
+    # Send all results back together
+    return results
+
+
+def ask(question, max_turns=10):
+    """Answer a question, running tools as many times as Claude needs."""
     # The conversation so far: just the user's question
     history = [{"role": "user", "content": question}]
 
-    # Call 1: send the question and tell Claude the tool exists
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=1000,
-        tools=[search_course_content_schema],
-        messages=history,
-    )
+    # Loop at most max_turns times so a confused model can't loop forever
+    # _ means we don't need the turn number itself
+    for _ in range(max_turns):
+        # Call Claude with the full history and every tool (tools are sent every call)
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=1000,
+            tools=TOOLS,
+            messages=history,
+        )
 
-    # If Claude did not ask for a tool, its reply is already the answer
-    if response.stop_reason != "tool_use":
-        return text_from(response)
+        # Save Claude's whole reply, including any tool_use blocks
+        history.append({"role": "assistant", "content": response.content})
 
-    # Save Claude's whole reply (including the tool_use block) to the history
-    history.append({"role": "assistant", "content": response.content})
+        # No tool requested means Claude is done, so return its answer
+        if response.stop_reason != "tool_use":
+            return text_from(response)
 
-    # Find the tool_use block among the content blocks
-    tool_use = next(block for block in response.content if block.type == "tool_use")
+        # Run the requested tools and send the results back in a USER message
+        history.append({"role": "user", "content": run_tools(response)})
 
-    # Show which query Claude chose, so we can see its decision
-    print(f"[Claude searched for: {tool_use.input['query']}]")
-
-    # Run our function with Claude's input; ** unpacks {"query": "..."} into query="..."
-    result = search_course_content(**tool_use.input)
-
-    # Send the result back in a USER message, linked to the request by its id
-    history.append({
-        "role": "user",
-        "content": [{
-            "type": "tool_result",
-            "tool_use_id": tool_use.id,
-            "content": result,
-        }],
-    })
-
-    # Call 2: send the full history (tools must be sent every call)
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=1000,
-        tools=[search_course_content_schema],
-        messages=history,
-    )
-
-    # This reply is Claude's answer, written from the search results
-    return text_from(response)
+    # If we get here, Claude used every turn without finishing
+    raise RuntimeError(f"No final answer after {max_turns} turns")
 
 
 # Only run this test code when this file is run directly (python assistant.py)
 if __name__ == "__main__":
-    # One course question (should search) and one greeting (should not)
-    for question in ["When is Lab 3.2 due?", "Hi there!"]:
-        print(f"\nYou: {question}")
-        print(f"Claude: {ask(question)}")
+    # A request that needs three tools in a row
+    question = "Remind me to study 2 days before Quiz 1, at 6 PM."
+    print(f"You: {question}")
+    print(f"Claude: {ask(question)}")
+
+    # Show what was actually saved
+    print(f"\nSaved reminders: {reminders}")
