@@ -22,6 +22,23 @@ client = Anthropic()
 # The Claude model to use, kept in one place so it is easy to change
 MODEL = "claude-sonnet-5-5"
 
+# Rules Claude follows on every turn: who it is, what it may say, and how to work
+SYSTEM_PROMPT = """You are the course assistant for Applied AI Engineering 101.
+
+<rules>
+- For any question about the course, call search_course_content before answering.
+- Answer only from the search results. Do not use outside knowledge about the course.
+- If the results do not contain the answer, say the syllabus does not cover it and suggest asking the instructor in the course forum.
+- Never guess dates, deadlines, grades, or policies.
+- For questions unrelated to the course, politely say you can only help with the course.
+</rules>
+
+<method>
+- Use short, focused search queries.
+- For reminders, find the exact date first, use the date tools for any math, then call set_reminder.
+- Keep answers short and direct.
+</method>"""
+
 
 def text_from(response):
     """Join the text blocks in a Claude response into one string."""
@@ -91,6 +108,8 @@ def ask(question, max_turns=10):
             max_tokens=1000,
             tools=TOOLS,
             messages=history,
+            # Send the rules with every call so they apply to every turn
+            system=SYSTEM_PROMPT,
         )
 
         # Save Claude's whole reply, including any tool_use blocks
@@ -109,10 +128,14 @@ def ask(question, max_turns=10):
 
 # Only run this test code when this file is run directly (python assistant.py)
 if __name__ == "__main__":
-    # A request that needs three tools in a row
-    question = "Remind me to study 2 days before Quiz 1, at 6 PM."
-    print(f"You: {question}")
-    print(f"Claude: {ask(question)}")
+    # One answer in the syllabus, one missing from it, and one off topic
+    questions = [
+        "What is the late policy for labs?",
+        "What textbook do we use?",
+        "Who won the World Series?",
+    ]
 
-    # Show what was actually saved
-    print(f"\nSaved reminders: {reminders}")
+    # Ask each one and print the answer
+    for question in questions:
+        print(f"\nYou: {question}")
+        print(f"Claude: {ask(question)}")
