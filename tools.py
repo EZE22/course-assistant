@@ -109,6 +109,89 @@ def set_reminder(content, timestamp):
     return f"Reminder set: '{content}' at {when.strftime('%Y-%m-%d %H:%M')}"
 
 
+# Schema for get_current_datetime: no inputs needed
+get_current_datetime_schema = ToolParam({
+    "name": "get_current_datetime",
+    "description": (
+        "Get the current local date and time as 'YYYY-MM-DD HH:MM'. Use this when "
+        "the user mentions today, now, or a relative time like 'in 3 days'."
+    ),
+    # An empty properties object means the tool takes no input
+    "input_schema": {"type": "object", "properties": {}},
+})
+
+# Schema for add_duration_to_datetime: a date, an amount, and a unit
+add_duration_to_datetime_schema = ToolParam({
+    "name": "add_duration_to_datetime",
+    "description": (
+        "Add or subtract time from a date. Use a negative duration to go back in time, "
+        "for example -2 days for '2 days before'. Returns 'YYYY-MM-DD HH:MM'."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            # The starting date, in a format fromisoformat can read
+            "datetime_str": {
+                "type": "string",
+                "description": "Start date as 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM'.",
+            },
+            # How much time to add; negative numbers subtract
+            "duration": {
+                "type": "integer",
+                "description": "Amount of time to add. Negative to subtract.",
+            },
+            # enum limits Claude to these exact values
+            "unit": {
+                "type": "string",
+                "enum": ALLOWED_UNITS,
+                "description": "The unit of the duration.",
+            },
+        },
+        "required": ["datetime_str", "duration", "unit"],
+    },
+})
+
+# Schema for set_reminder: what to remember and when
+set_reminder_schema = ToolParam({
+    "name": "set_reminder",
+    "description": (
+        "Save a reminder for the user at a specific date and time. Work out the exact "
+        "timestamp first (use the other tools if needed), then call this."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            # The reminder text
+            "content": {
+                "type": "string",
+                "description": "What to remind the user about.",
+            },
+            # When the reminder is for
+            "timestamp": {
+                "type": "string",
+                "description": "When to remind, as 'YYYY-MM-DD HH:MM'.",
+            },
+        },
+        "required": ["content", "timestamp"],
+    },
+})
+
+# Every schema in one list; this is what we send to Claude on each call
+TOOLS = [
+    search_course_content_schema,
+    get_current_datetime_schema,
+    add_duration_to_datetime_schema,
+    set_reminder_schema,
+]
+
+# Map each tool name to its Python function, so the loop can look it up by name
+TOOL_FUNCTIONS = {
+    "search_course_content": search_course_content,
+    "get_current_datetime": get_current_datetime,
+    "add_duration_to_datetime": add_duration_to_datetime,
+    "set_reminder": set_reminder,
+}
+
 # Only run this test code when this file is run directly (python tools.py)
 if __name__ == "__main__":
     # Current date and time on this machine
@@ -120,6 +203,9 @@ if __name__ == "__main__":
     # Save a reminder, then show the list
     print(set_reminder("Study for Quiz 1", "2027-02-21 18:00"))
     print(reminders)
+
+    # Look up a function by name, then call it with ** unpacking, just like the loop will
+    print(TOOL_FUNCTIONS["add_duration_to_datetime"](**{"datetime_str": "2027-02-23", "duration": -2, "unit": "days"}))
 
     # Call the tool function directly, the same way our code will when Claude asks
     # print(search_course_content("When is Lab 3.2 due?"))
