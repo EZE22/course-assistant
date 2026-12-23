@@ -18,7 +18,7 @@ Each step is built on its own branch and merged with a pull request.
 - [x] 6. Retriever: combine both indexes with Reciprocal Rank Fusion (feature/retriever)
 - [x] 7. Search tool: expose the retriever as a search_course_content tool (feature/search-tool)
 - [x] 8. Reminder tools: add date, duration, and reminder tools with a tool loop (feature/reminder-tools)
-- [ ] 9. Grounded answers: system prompt that answers only from the syllabus (feature/grounding)
+- [x] 9. Grounded answers: system prompt that answers only from the syllabus (feature/grounding)
 
 ## Later
 
